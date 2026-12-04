@@ -1,0 +1,37 @@
+# Codemagic build for the Apex Carnival Android app (free personal account is enough).
+# Put this file in the ROOT of your GitHub repository, next to settings.gradle.
+workflows:
+  apex-carnival-apk:
+    name: Apex Carnival APK
+    # Cheapest Linux machine. If Codemagic says it is not available on your plan,
+    # change this to: mac_mini_m2
+    instance_type: linux_x2
+    max_build_duration: 30
+    environment:
+      java: 17
+    scripts:
+      - name: Point Gradle at the Android SDK
+        script: |
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/local.properties"
+      - name: Make gradlew executable
+        script: |
+          chmod +x ./gradlew
+      - name: Build debug APK (always installable)
+        script: |
+          ./gradlew assembleDebug --no-daemon --stacktrace
+      - name: Build release APK (optional, signed with a one-off key)
+        ignore_failure: true
+        script: |
+          keytool -genkeypair -v \
+            -keystore "$CM_BUILD_DIR/release.keystore" \
+            -alias apex -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass apexapex -keypass apexapex \
+            -dname "CN=Apex Carnival, O=Apex, C=BD"
+          ./gradlew assembleRelease --no-daemon --stacktrace -PksPath="$CM_BUILD_DIR/release.keystore"
+    artifacts:
+      - app/build/outputs/**/*.apk
+    # To get the APK by email too, remove the # signs below and put your address:
+    # publishing:
+    #   email:
+    #     recipients:
+    #       - you@example.com
